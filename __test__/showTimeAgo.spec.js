@@ -1,117 +1,118 @@
-const showTimeAgo = require('../index');
+const showTimeAgo = require('..');
 
-const today = new Date();
-const currentYear = today.getFullYear();
+const localDate = (year, month, day, hours = 12, minutes = 0) =>
+    new Date(year, month - 1, day, hours, minutes);
+const reference = localDate(2025, 7, 1);
+const dayMs = 86_400_000;
+const elapsed = (ms) => new Date(reference.getTime() - ms);
 
-// Utility function to generate a random number between min and max 
-const randomNumber = (min, max) => Math.floor(Math.random() * (max - min + 1) + min);
-
-// Dates for testing
-const previousDay = new Date(today.getTime() - 86400000); // Yesterday
-const twoDaysAgo = new Date(today.getTime() - 2 * 86400000); // Two days ago
-const oneMonthAgo = new Date(today.getTime() - 30.44 * 86400000); // One month ago
-const sixMonthsAgo = new Date(today.getTime() - 6 * 30.44 * 86400000); // Six months ago
-const oneYearAgo = new Date(today.getFullYear() - 1, today.getMonth(), today.getDate(), today.getHours(), today.getMinutes(), today.getSeconds(), today.getMilliseconds());
-const randomYearsAgo = new Date(today.getFullYear() - randomNumber(2, 20), today.getMonth(), today.getDate(), today.getHours(), today.getMinutes(), today.getSeconds(), today.getMilliseconds());
-
-// Edge case dates
-const epochStart = new Date(0); // January 1, 1970
-const fewSecondsAgo = new Date(today.getTime() - 5000); // 5 seconds ago
-const oneMinuteAgo = new Date(today.getTime() - 60000); // 1 minute ago
-const oneHourAgo = new Date(today.getTime() - 3600000); // 1 hour ago
-const futureDate = new Date(today.getTime() + 86400000); // Tomorrow
-
-// Tests
-test('showTimeAgo Utility should return a string', () => {
-    expect(typeof showTimeAgo(today)).toBe('string');
+beforeEach(() => {
+    jest.useFakeTimers({ doNotFake: ['performance'] }).setSystemTime(reference);
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => {
+    jest.restoreAllMocks();
+    jest.useRealTimers();
 });
 
-test('showTimeAgo Utility should not be undefined', () => {
-    expect(showTimeAgo(today)).toBeDefined();
+test.each([
+    [0, 'now'], [1_999, 'now'], [2_000, '2 seconds ago'],
+    [5_000, '5 seconds ago'], [59_999, '59 seconds ago'],
+    [60_000, 'about a minute ago'], [89_999, 'about a minute ago'],
+    [90_000, 'about a minute ago'], [119_999, 'about a minute ago'],
+    [120_000, '2 minutes ago'], [3_599_999, '59 minutes ago'],
+    [3_600_000, '1 hour ago'], [7_199_999, '1 hour ago'],
+    [7_200_000, '2 hours ago'], [dayMs - 1, '23 hours ago'],
+    [dayMs, 'Yesterday at 12:00 PM'], [2 * dayMs, '2 days ago'],
+    [6 * dayMs, '6 days ago'], [7 * dayMs, '7 days ago'],
+    [13 * dayMs, '13 days ago'], [14 * dayMs, '14 days ago'],
+    [21 * dayMs, '21 days ago'], [28 * dayMs, '28 days ago'],
+    [29 * dayMs, '29 days ago'], [30 * dayMs - 1, '29 days ago'],
+    [30 * dayMs, '1 month ago'], [45 * dayMs, '1 month ago'],
+    [46 * dayMs, '2 months ago'], [364 * dayMs, '11 months ago'],
+])('%i ms before the fixed clock → %s', (ms, label) => {
+    expect(showTimeAgo(elapsed(ms))).toBe(label);
 });
 
-test('showTimeAgo Utility should not be NaN', () => {
-    expect(showTimeAgo(today)).not.toBeNaN();
+test.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])(
+    '%i month label',
+    (months) => {
+        const days = Math.round(months * 30.44);
+        expect(showTimeAgo(elapsed(days * dayMs))).toBe(
+            months === 1 ? '1 month ago' : `${months} months ago`
+        );
+    }
+);
+
+test.each([1, 2, 3, 5, 8, 20, 55])('%i complete calendar years', (years) => {
+    expect(showTimeAgo(localDate(2025 - years, 7, 1))).toBe(
+        years === 1 ? '1 year ago' : `${years} years ago`
+    );
 });
 
-test('showTimeAgo Utility should throw an error for no argument', () => {
-    expect(() => showTimeAgo()).toThrow('Invalid date parameter: dateParam cannot be empty. It must be a valid ISO date string or a Date object.');
+test('one millisecond before the first anniversary is still months', () => {
+    const anniversary = localDate(2025, 7, 1);
+    jest.setSystemTime(new Date(anniversary.getTime() - 1));
+    expect(showTimeAgo(localDate(2024, 7, 1))).toBe('11 months ago');
 });
 
-test('showTimeAgo Utility type should be a function object', () => {
-    expect(typeof showTimeAgo).toBe('function');
+test('one millisecond before the second anniversary is still one year', () => {
+    jest.setSystemTime(new Date(reference.getTime() - 1));
+    expect(showTimeAgo(localDate(2023, 7, 1))).toBe('1 year ago');
 });
 
-test('Test Date today', () => {
-    expect(showTimeAgo(today)).toContain('now');
+test('first anniversary spanning a leap day', () => {
+    jest.setSystemTime(localDate(2024, 3, 1));
+    expect(showTimeAgo(localDate(2023, 3, 1))).toBe('1 year ago');
 });
 
-test('Test Date from yesterday', () => {
-    expect(showTimeAgo(previousDay)).toContain('Yesterday at');
+test('a Feb 29 anniversary lands on Feb 28 in a non-leap year', () => {
+    const anniversary = localDate(2025, 2, 28);
+    const leapDay = localDate(2024, 2, 29);
+    jest.setSystemTime(new Date(anniversary.getTime() - 1));
+    expect(showTimeAgo(leapDay)).toBe('11 months ago');
+    jest.setSystemTime(anniversary);
+    expect(showTimeAgo(leapDay)).toBe('1 year ago');
+    jest.setSystemTime(localDate(2028, 2, 29));
+    expect(showTimeAgo(leapDay)).toBe('4 years ago');
 });
 
-test('Test Date from two days ago', () => {
-    expect(showTimeAgo(twoDaysAgo)).toContain('days ago');
+test('ISO offsets, Date, and Unix milliseconds agree', () => {
+    jest.setSystemTime(new Date('2025-07-01T16:00:00Z'));
+    const iso = '2025-07-01T10:58:00-05:00';
+    expect(showTimeAgo(iso)).toBe('2 minutes ago');
+    expect(showTimeAgo(new Date(iso))).toBe('2 minutes ago');
+    expect(showTimeAgo(Date.parse(iso))).toBe('2 minutes ago');
+    expect(showTimeAgo(0)).toBe('55 years ago');
 });
 
-test('Test Date from one month ago', () => {
-    expect(showTimeAgo(oneMonthAgo)).toContain('month ago');
+test('handles the Dec 31 to Jan 1 rollover', () => {
+    jest.setSystemTime(localDate(2026, 1, 1, 13));
+    expect(showTimeAgo(localDate(2025, 12, 31, 12))).toBe('Yesterday at 12:00 PM');
 });
 
-test('Test Date from six months ago', () => {
-    expect(showTimeAgo(sixMonthsAgo)).toContain('months ago');
+test('handles local calendar yesterday near the spring clock change', () => {
+    jest.setSystemTime(localDate(2025, 3, 10, 0, 15));
+    expect(showTimeAgo(localDate(2025, 3, 9, 0))).toBe(
+        reference.getTimezoneOffset() < localDate(2025, 3, 9, 0).getTimezoneOffset()
+            ? '23 hours ago' : 'Yesterday at 12:00 AM'
+    );
 });
 
-test('Test Date from one year ago', () => {
-    expect(showTimeAgo(oneYearAgo)).toBe('1 year ago');
+test('handles local calendar yesterday near the fall clock change', () => {
+    jest.setSystemTime(localDate(2025, 11, 2, 23, 30));
+    expect(showTimeAgo(localDate(2025, 11, 1, 23, 15))).toBe('Yesterday at 11:15 PM');
 });
 
-test('Test Date from random years ago', () => {
-    const years = today.getFullYear() - randomYearsAgo.getFullYear();
-    expect(showTimeAgo(randomYearsAgo)).toBe(`${years} years ago`);
-});
+test.each([undefined, null, '', 'invalid-date', [], {}, new Date(NaN), NaN, Infinity, 9e15])(
+    'invalid input %p throws',
+    (value) => expect(() => showTimeAgo(value)).toThrow('Invalid date parameter')
+);
 
-// Edge case tests
-test('Test Date for the start of Unix Epoch (January 1, 1970)', () => {
-    const epochYears = Math.floor((today - epochStart) / (365.25 * 86400000));
-    expect(showTimeAgo(epochStart)).toBe(`${epochYears} years ago`);
-});
-
-
-test('Test Date for just a few seconds ago', () => {
-    expect(showTimeAgo(fewSecondsAgo)).toContain('seconds ago');
-});
-
-test('Test Date for exactly one minute ago', () => {
-    expect(showTimeAgo(oneMinuteAgo)).toContain('about a minute ago');
-});
-
-test('Test Date for exactly one hour ago', () => {
-    expect(showTimeAgo(oneHourAgo)).toBe('1 hour ago');
-});
-
-test('Test Date for multiple hours ago (less than a day)', () => {
-    const hoursAgo = new Date(today.getTime() - 5 * 3600000); // 5 hours ago
-    expect(showTimeAgo(hoursAgo)).toContain('hours ago');
-});
-
-// Additional test cases for error handling
-test('Test invalid date string', () => {
-    expect(() => showTimeAgo('invalid-date')).toThrow('Invalid date parameter: dateParam is not a valid ISO date string.');
-});
-
-test('Test null date', () => {
-    expect(() => showTimeAgo(null)).toThrow('Invalid date parameter: dateParam cannot be empty. It must be a valid ISO date string or a Date object.');
-});
-
-test('Test undefined date', () => {
-    expect(() => showTimeAgo(undefined)).toThrow('Invalid date parameter: dateParam cannot be empty. It must be a valid ISO date string or a Date object.');
-});
-
-test('Test array as date parameter', () => {
-    expect(() => showTimeAgo([])).toThrow('Invalid date parameter: dateParam must be a valid ISO date string or a Date object.');
-});
-
-test('Test object as date parameter', () => {
-    expect(() => showTimeAgo({})).toThrow('Invalid date parameter: dateParam must be a valid ISO date string or a Date object.');
+test.each([
+    () => new Date(reference.getTime() + 1),
+    () => reference.getTime() + 1,
+    () => new Date(reference.getTime() + 1).toISOString(),
+])('future input throws', (makeValue) => {
+    expect(() => showTimeAgo(makeValue())).toThrow('future');
 });
