@@ -368,3 +368,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 For any questions or feedback, please reach out to Jackie Santana on Twitter at [@js_programmer84](https://twitter.com/js_programmer84) or via email at [santanaj9817@gmail.com](mailto:santanaj9817@gmail.com).
 
 Happy coding! 💻
+## Interactive demo
+
+Open `demo/index.html` to try ShowTimeAgo in a browser. The demo bundles the published npm package version 4.0.11 and checks invalid and future dates before formatting.

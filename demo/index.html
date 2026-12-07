@@ -1,0 +1,23 @@
+<!doctype html><html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShowTimeAgo · Interactive npm demo</title>
+<link rel="stylesheet" href="./style.css"><script defer src="./vendor-showtimeago.js"></script><script defer src="./demo.js"></script>
+</head>
+<body><main class="shell">
+<p class="eyebrow">JAVASCRIPT UTILITY · NPM PACKAGE</p><h1>ShowTimeAgo</h1>
+<p>Turn a timestamp into a human-readable relative date with Jackie Santana’s published package.</p>
+<section aria-labelledby="example"><h2 id="example">Try the package</h2>
+<div class="presets" aria-label="Example dates">
+<button type="button" data-seconds="30">30 seconds ago</button>
+<button type="button" data-seconds="2700">45 minutes ago</button>
+<button type="button" data-seconds="604800">Last week</button>
+</div>
+<form><label for="timestamp">ISO date and time</label>
+<div class="entry"><input id="timestamp" placeholder="2026-01-01T12:00:00Z" maxlength="40" required><button type="submit">Format date</button></div>
+</form>
+<output class="result" aria-live="polite"></output>
+<pre><code>npm install showtimeago</code></pre>
+<a href="https://www.npmjs.com/package/showtimeago" target="_blank" rel="noopener">View on npm</a>
+</section>
+</main></body></html>
